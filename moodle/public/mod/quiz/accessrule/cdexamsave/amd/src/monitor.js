@@ -8,7 +8,11 @@ define(['core/ajax'], function(Ajax) {
         const simulation = config.simulation === true;
         const simulatedEvents = new Map();
         const pageId = window.crypto.randomUUID();
-        const queueKey = 'xirh-examfocus-v2-' + config.attemptId;
+        const queueKey = 'xirh-examfocus-v2-' + (config.queueScope || '') + config.attemptId;
+        const collector = config.collectorUrl ? new URL(config.collectorUrl, window.location.href) : null;
+        if (collector && (collector.origin !== window.location.origin || !/\/local\/xirhexpress\/signal\.php$/.test(collector.pathname))) {
+            throw new Error('Invalid public assessment collector');
+        }
         const method = 'quizaccess_cdexamsave_record_signal';
         let queue = [];
         try {
@@ -119,7 +123,14 @@ define(['core/ajax'], function(Ajax) {
             pumping = (async function() {
                 while (queue.length) {
                     const item = queue[0];
-                    const data = await Ajax.call([{methodname: method, args: item.payload}])[0];
+                    let data;
+                    if (collector) {
+                        const response = await window.fetch(collector.href, {method: 'POST', credentials: 'same-origin',
+                            headers: {'Content-Type': 'application/json'},
+                            body: JSON.stringify({sesskey: M.cfg.sesskey, payload: item.payload})});
+                        if (!response.ok) { throw new Error('Signal rejected'); }
+                        data = await response.json();
+                    } else { data = await Ajax.call([{methodname: method, args: item.payload}])[0]; }
                     if (!data || !data.accepted) { throw new Error('Signal not acknowledged'); }
                     queue = queue.filter(entry => entry.id !== item.id);
                     persist();
@@ -247,8 +258,10 @@ define(['core/ajax'], function(Ajax) {
         function internalLink(href) {
             const url = new URL(href, window.location.href);
             return url.origin === window.location.origin &&
-                /\/mod\/quiz\/(attempt|summary)\.php$/.test(url.pathname) &&
-                Number(url.searchParams.get('attempt')) === config.attemptId;
+                (collector ? /\/local\/xirhexpress\/attempt\.php$/.test(url.pathname) &&
+                    Number(url.searchParams.get('id')) === config.attemptId :
+                    /\/mod\/quiz\/(attempt|summary)\.php$/.test(url.pathname) &&
+                    Number(url.searchParams.get('attempt')) === config.attemptId);
         }
         function markNavigation(event) {
             navigating = true;
@@ -271,7 +284,8 @@ define(['core/ajax'], function(Ajax) {
         document.addEventListener('submit', function(event) {
             const form = event.target;
             const url = new URL(form.action, window.location.href);
-            if (url.origin !== window.location.origin || !/\/mod\/quiz\/processattempt\.php$/.test(url.pathname)) { return; }
+            if (url.origin !== window.location.origin || !(collector ? /\/local\/xirhexpress\/attempt\.php$/ :
+                    /\/mod\/quiz\/processattempt\.php$/).test(url.pathname)) { return; }
             if (queue.length && !submitting) {
                 event.preventDefault();
                 event.stopImmediatePropagation();
@@ -295,10 +309,10 @@ define(['core/ajax'], function(Ajax) {
             if (active && !navigating) { loseFocus('pagehide'); commitLoss(); }
             // Beacon is best effort. Messages remain queued until a real acknowledgement.
             if (!simulation && queue.length && navigator.sendBeacon) {
-                const url = M.cfg.wwwroot + '/lib/ajax/service.php?sesskey=' + encodeURIComponent(M.cfg.sesskey);
-                queue.forEach(item => navigator.sendBeacon(url, new Blob([JSON.stringify([
-                    {index: 0, methodname: method, args: item.payload}
-                ])], {type: 'application/json'})));
+                const url = collector ? collector.href : M.cfg.wwwroot + '/lib/ajax/service.php?sesskey=' + encodeURIComponent(M.cfg.sesskey);
+                queue.forEach(item => navigator.sendBeacon(url, new Blob([JSON.stringify(collector ?
+                    {sesskey: M.cfg.sesskey, payload: item.payload} : [{index: 0, methodname: method, args: item.payload}])],
+                    {type: 'application/json'})));
             }
         });
         render();

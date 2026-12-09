@@ -35,3 +35,6 @@ Les navigateurs automatisés ont refusé la demande réelle de plein écran (`Ty
 5. Vérifier navigation entre pages, remise, durée limitée, coupure/reprise réseau, groupes enseignants et aménagements d'accessibilité. Effectuer une sauvegarde/restauration de test avant de s'appuyer sur ce chemin pour des copies réelles.
 
 Le navigateur constate des pertes de focus ; il ne prouve pas l'utilisation d'une IA et ne détecte pas un téléphone. Le plugin est une aide à la supervision, sans application à installer chez les étudiants.
+## Collecteur des sessions QR · 1.3.0-xirh
+
+9 décembre 2026 : **21 scénarios JavaScript** réussis sur la source et le fichier compilé. Le collecteur public utilise la session du navigateur, un jeton anti-CSRF et une file indépendante par copie ; le chemin natif reste couvert par les scénarios existants. Suite native combinée express + CD ExamFocus : **34 tests, 111 assertions, code 0**, onze dépréciations historiques. La validation détaillée du parcours public figure dans `local/xirhexpress/VALIDATION.md`.

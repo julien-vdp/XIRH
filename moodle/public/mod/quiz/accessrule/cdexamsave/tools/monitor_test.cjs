@@ -61,6 +61,12 @@ function create(options = {}) {
         }
         return Promise.resolve(response);
     }); }};
+    const collectorCalls = [];
+    window.fetch = async (url, request) => {
+        collectorCalls.push({url, request});
+        const data = await ajax.call([{args: JSON.parse(request.body).payload}])[0];
+        return {ok: true, json: async () => data};
+    };
     let module;
     const sandbox = {window, document, navigator: {onLine: true, sendBeacon(...args) { beacons.push(args); return true; }},
         localStorage: {getItem: k => { storageReads++; return storage.get(k); },
@@ -70,12 +76,13 @@ function create(options = {}) {
         clearTimeout: id => timers.delete(id), define: (...args) => { module = args.at(-1)(ajax); }};
     vm.runInNewContext(source, sandbox);
     const monitor = module.init({attemptId: 7, cmId: 9, rates: options.rates || [0,2,3], gradeMax: 20,
+        collectorUrl: options.collector, queueScope: options.queueScope,
         simulation: options.simulation === true, withoutFullscreenUrl: 'http://moodle.test/simulation.php?cmid=9&fullscreen=0',
         requireFullscreen: options.fullscreen !== false, penaltiesEnabled: options.penalties !== false,
         gracePeriodMs: options.grace || 0, heartbeatMs: 10000, strings});
     const dialogs = document.body.children.filter(el => el.tagName === 'dialog');
     const button = dialog => dialog.children[0].children.find(el => el.tagName === 'button');
-    return {monitor, calls, beacons, server, dialogs, document, storage, timers,
+    return {monitor, calls, collectorCalls, beacons, server, dialogs, document, storage, timers,
         storageActivity: () => ({reads: storageReads, writes: storageWrites}),
         async trigger() { document.body.children[0].children.find(el => el.tagName === 'button').emit('click'); await flush(); },
         async start() { button(dialogs[0]).emit('click'); await flush(); },
@@ -146,5 +153,19 @@ function create(options = {}) {
 
     t = create({simulation: true, grace: 3000, fullscreen: false}); await t.start(); await t.trigger();
     assert.equal(t.monitor.getState().count, 1); assert(t.dialogs[1].open); assert.equal(t.calls.length, 0); tests++;
+    t = create({collector: 'http://moodle.test/local/xirhexpress/signal.php', queueScope: 'express-test-'});
+    await t.start(); t.focus(false); await flush(); t.focus(true); await t.resume();
+    assert.equal(t.monitor.getState().count, 1);
+    assert(t.collectorCalls.every(c => c.url.endsWith('/local/xirhexpress/signal.php')));
+    assert.equal(JSON.parse(t.collectorCalls[0].request.body).sesskey, 'test');
+    assert([...t.storage.keys()].some(k => k.startsWith('xirh-examfocus-v2-express-test-'))); tests++;
+
+    assert.throws(() => create({collector: 'https://other.example/local/xirhexpress/signal.php'}), /Invalid public assessment collector/); tests++;
+    assert.throws(() => create({collector: 'http://moodle.test/unrelated.php'}), /Invalid public assessment collector/); tests++;
+
+    t = create({collector: 'http://moodle.test/local/xirhexpress/signal.php'}); await t.start();
+    t.network(false); t.focus(false); await flush(); t.emit('pagehide'); await flush();
+    assert(t.beacons.length > 0);
+    assert(t.beacons.every(b => b[0].endsWith('/local/xirhexpress/signal.php'))); tests++;
     console.log('PASS: ' + tests + ' browser monitor scenarios (actual AMD source, simulated DOM/network).');
 })().catch(error => { console.error(error); process.exitCode = 1; });

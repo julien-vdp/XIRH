@@ -165,6 +165,12 @@ class quizaccess_cdexamsave extends \mod_quiz\local\access_rule_base {
             ]);
         }
         if (has_capability('quizaccess/cdexamsave:viewreport', context_module::instance($cm->id))) {
+            if (get_config('local_xirhexpress', 'version') &&
+                    (has_capability('local/xirhexpress:manage', context_module::instance($cm->id)) ||
+                        has_capability('local/xirhexpress:grade', context_module::instance($cm->id)))) {
+                $messages[] = html_writer::link(new moodle_url('/local/xirhexpress/index.php', ['cmid' => $cm->id]),
+                    get_string('pluginname', 'local_xirhexpress'), ['class' => 'btn btn-secondary btn-sm']);
+            }
             $messages[] = html_writer::link(new moodle_url('/mod/quiz/accessrule/cdexamsave/simulation.php',
                 ['cmid' => $cm->id]), get_string('testmonitor', 'quizaccess_cdexamsave'),
                 ['class' => 'btn btn-primary btn-sm']);

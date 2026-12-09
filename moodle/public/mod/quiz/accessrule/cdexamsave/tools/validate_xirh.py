@@ -26,7 +26,7 @@ for module in ['monitor', 'live_report']:
     embedded = mapping.get('sourcesContent', [''])[0].replace(f'define("quizaccess_cdexamsave/{module}", [', 'define([')
     if embedded.replace('\r\n', '\n') != source.replace('\r\n', '\n'): errors.append('Stale AMD build: ' + module)
 version = (ROOT / 'version.php').read_text(encoding='utf-8')
-if not re.search(r'\$plugin->version = 2026112200;', version): errors.append('Unexpected plugin version')
+if not re.search(r'\$plugin->version = 2026120900;', version): errors.append('Unexpected plugin version')
 if not re.search(r'\$plugin->requires = 2026042000;', version): errors.append('Expected Moodle 5.2 target')
 for path in ROOT.rglob('*'):
     if path.is_file() and path.suffix in ['.php', '.js', '.css', '.xml', '.md', '.py', '.cjs']:

@@ -1,0 +1,10 @@
+# Validation du mode QR · 9 décembre 2026
+
+- Moodle 5.2.4 (20261005), PHP 8.3.37, MariaDB 11.4.5 : suites natives express et CD ExamFocus réunies, **34 tests, 111 assertions, code 0**. Onze dépréciations historiques des annotations des tests amont, aucune erreur ou assertion en échec.
+- Quinze tests express : isolation des copies et du carnet natif, absence de comptes/inscriptions créés, gel des versions et du barème, sauvegarde QCM/BPMN, refus d'injection de notes, correction manuelle, séquences concurrentes, échéance, capacité/groupes, autorisations, confidentialité et suppression, incidents 0/2/3 idempotents et annulations motivées.
+- Source et JavaScript compilé : **21 scénarios du moniteur** et **7 scénarios du formulaire public** réussis avec DOM/réseau simulés. Le formulaire attend la sauvegarde et la synchronisation, puis relance la soumission dans une nouvelle tâche du navigateur, sans réentrer dans son événement initial.
+- **25 fichiers PHP** sans erreur de syntaxe. Schéma isolé, chaînes françaises/anglaises, routes et sources des fichiers compilés validés.
+- Parcours réel de navigateur, données fictives dans un Moodle local avec connexion obligatoire activée : accès invité sans compte, création de session par formulaire formateur, nom/prénom/groupe, QCM, cercle BPMN nommé, sauvegarde puis rechargement sans perte, masquage avant activation, remise avec reçu, consultation du dessin, correction 8/10 et commentaire. Le reçu indique bien **16/20** pour 10 + 8 points moins 2 points de surveillance.
+- QR SVG natif Moodle téléchargé depuis la projection puis décodé depuis ses pixels : URL d'invitation exacte. Marge blanche prévue à l'affichage. Charte visuelle navy/or contrôlée sur le reçu invité.
+
+Le laboratoire utilise la surveillance sans plein écran pour ce parcours automatisé. Le véritable cycle plein écran → Alt+Tab → retour reste à essayer sur un poste apprenant ; un navigateur ne certifie pas l'identité ni l'absence de téléphone. Les sauvegardes natives d'un cours n'incluent pas ces sessions : sauvegarder la base et les fichiers du site.

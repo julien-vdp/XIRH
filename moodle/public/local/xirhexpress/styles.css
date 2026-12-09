@@ -1,0 +1,61 @@
+/* XIRH Academy: scoped public assessment and teacher tools. */
+.xe-shell { --xe-ink:#edf5fa; --xe-muted:#b8cbd7; --xe-panel:#142c40; --xe-line:#466174; --xe-gold:#e9c66c; color:var(--xe-ink); max-width:1180px; margin:24px auto 80px; padding:0 20px; font-size:16px; line-height:1.6; }
+.xe-shell *, .xe-shell *::before, .xe-shell *::after { box-sizing:border-box; }
+body.xe-page { background:#091c2b; }
+.xe-shell h1,.xe-shell h2,.xe-shell h3,.xe-shell h4 { color:var(--xe-ink); line-height:1.25; }
+.xe-shell h1 { font-size:clamp(26px,4vw,40px); margin:10px 0 16px; }
+.xe-shell h2 { font-size:25px; margin:20px 0; }
+.xe-hero { padding:30px 34px; margin-bottom:24px; border:1px solid var(--xe-line); border-radius:20px; background:linear-gradient(130deg,#172e44,#103347); }
+.xe-eyebrow { color:var(--xe-gold); font-size:12px; font-weight:700; letter-spacing:.13em; margin:0; }
+.xe-subtitle,.xe-muted { color:var(--xe-muted); }
+.xe-muted { font-size:14px; margin-top:16px; }
+.xe-card { padding:26px; border-radius:16px; border:1px solid var(--xe-line); background:var(--xe-panel); margin-bottom:20px; }
+.xe-join-grid,.xe-share-grid { display:grid; grid-template-columns:1fr 1fr; gap:24px; align-items:start; }
+.xe-share-grid { grid-template-columns:280px 1fr; }
+.xe-session-row,.xe-actions { display:flex; flex-wrap:wrap; gap:16px; align-items:center; }
+.xe-session-row strong { flex:1 1 260px; }
+.xe-actions { margin:20px 0; }
+.xe-actions .form-control { flex:1; min-width:180px; }
+.xe-pill { display:inline-block; padding:6px 12px; border-radius:30px; border:1px solid #6c857b; background:#163e38; color:#d5f3df; font-size:14px; }
+.xe-qr { display:block; padding:44px; background:#fff; border-radius:18px; max-width:100%; height:auto; }
+.xe-share-link { display:block; overflow-wrap:anywhere; color:#ffe0a2!important; padding:14px; border:1px solid var(--xe-line); border-radius:10px; }
+.xe-shell .btn-primary { background:linear-gradient(110deg,#f8df98,#e8ba42); border-color:#f0d17b; color:#132537!important; font-weight:700; }
+.xe-shell .btn-secondary { background:#203f55; border-color:#5a7588; color:var(--xe-ink)!important; }
+.xe-shell .btn { padding:11px 18px; border-radius:10px; text-decoration:none; }
+.xe-shell label { display:block; font-weight:600; margin:15px 0 7px; color:var(--xe-ink); }
+.xe-shell .form-control,.xe-shell .form-select,.xe-shell select { background:#f7fbfd; color:#142c40; border:1px solid #c1d3de; border-radius:8px; padding:11px; }
+.xe-join-form .btn { width:100%; margin-top:22px; }
+.xe-shell .que { display:flex; align-items:start; gap:18px; margin:24px 0; color:#132c39; }
+.xe-shell .que .info { float:none; flex:0 0 110px; background:#19394c; border:1px solid var(--xe-line); color:var(--xe-ink); padding:12px; border-radius:10px; }
+.xe-shell .que .info h3 { color:var(--xe-ink)!important; }
+.xe-shell .que .content { float:none; flex:1; margin:0!important; min-width:0; }
+.xe-shell .que .formulation { background:#edf8fc; border:1px solid #c4d9e3; border-radius:14px; color:#132c39; padding:22px; }
+.xe-shell .que .formulation h1,.xe-shell .que .formulation h2,.xe-shell .que .formulation h3,.xe-shell .que .formulation h4,.xe-shell .que label { color:#132c39!important; }
+.xe-shell .que label { display:inline; font-weight:400; margin:0; }
+.xe-shell .que .ablock { margin:14px 0; }
+.xe-shell .que .answer > div { padding:12px; margin:9px 0; border-radius:9px; border:1px solid #cbdde5; background:#fff; }
+.xe-save-status { position:sticky; top:10px; z-index:5; border:1px solid #78917f; color:#dbf3e5; background:#123b36; border-radius:10px; padding:10px 16px; }
+.xe-submit { margin:16px 0 90px; min-width:240px; }
+.xe-deadline { color:var(--xe-muted); }
+.xe-table-wrap { overflow-x:auto; }
+.xe-shell .xe-results { color:var(--xe-ink); width:100%; border-collapse:collapse; }
+.xe-results th,.xe-results td { padding:14px!important; border-bottom:1px solid var(--xe-line)!important; background:transparent!important; color:var(--xe-ink)!important; }
+.xe-results a { color:#ffe0a2!important; }
+.xe-projection { text-align:center; }
+.xe-projection .xe-qr { margin:30px auto; width:min(480px,85vw); }
+.xe-project-steps { font-size:clamp(20px,3vw,30px); }
+.xe-manual-grade .form-control { max-width:100%; }
+.xe-shell .mform { padding:24px; background:var(--xe-panel); border:1px solid var(--xe-line); border-radius:14px; }
+.xe-shell .mform .form-label,.xe-shell .mform .fitem,.xe-shell .mform .fstatic { color:var(--xe-ink); }
+@media(max-width:760px) {
+ .xe-shell { padding:0 12px; margin-top:12px; }
+ .xe-hero,.xe-card { padding:20px; }
+ .xe-join-grid,.xe-share-grid { grid-template-columns:1fr; }
+ .xe-share-grid .xe-qr { margin:auto; }
+ .xe-shell .que { display:block; }
+ .xe-shell .que .info { display:block; width:100%; margin-bottom:10px; }
+ .xe-shell .que .formulation { padding:16px; }
+ .xe-shell .que .content { margin:0!important; }
+}
+@media print { .xe-actions,.xe-submit { display:none; } .xe-projection .xe-qr { width:380px; } }
+body.xa-exam-loading .xe-shell { visibility: hidden; }
