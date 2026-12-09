@@ -2,8 +2,10 @@
 set -e
 
 echo "[entrypoint] Creating directory symlinks..."
-ln -sf /var/www/html/learning/public/theme /var/www/html/learning/theme
-ln -sf /var/www/html/learning/public/pix /var/www/html/learning/pix
+# Treat each destination as the link itself, even if it already points to a directory.
+# Following that directory would create public/theme/theme and a fake Moodle plugin.
+ln -sfnT /var/www/html/learning/public/theme /var/www/html/learning/theme
+ln -sfnT /var/www/html/learning/public/pix /var/www/html/learning/pix
 echo "[entrypoint] Symlinks created."
 
 echo "[entrypoint] Clearing Moodle theme & template caches..."
