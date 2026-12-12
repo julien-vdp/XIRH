@@ -539,7 +539,7 @@ function lesson_menu_block_contents($cmid, $lesson) {
         return null;
     }
 
-    $content = '<a href="#maincontent" class="accesshide">' .
+    $content = '<a href="#lessoncontent" class="visually-hidden-focusable">' .
         get_string('skip', 'lesson') .
         "</a>\n<div class=\"menuwrapper\">\n<ul>\n";
 
@@ -4041,7 +4041,7 @@ abstract class lesson_page extends lesson_base {
         if (is_object($id) && !empty($id->qtype)) {
             $page = $id;
         } else {
-            $page = $DB->get_record("lesson_pages", array("id" => $id));
+            $page = $DB->get_record("lesson_pages", ["id" => $id, "lessonid" => $lesson->id]);
             if (!$page) {
                 throw new \moodle_exception('cannotfindpages', 'lesson');
             }

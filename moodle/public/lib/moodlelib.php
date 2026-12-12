@@ -2740,11 +2740,14 @@ function require_logout() {
     // Clone of $USER object to be used by auth plugins.
     $user = fullclone($USER);
 
-    // Delete session record and drop $_SESSION content.
-    \core\session\manager::terminate_current();
-
-    // Trigger event AFTER action.
-    $event->trigger();
+    // Trigger before terminating so log writers can record login-as context.
+    // Always end the session, even if an event observer throws an Error.
+    try {
+        $event->trigger();
+    } finally {
+        // Delete session record and drop $_SESSION content.
+        \core\session\manager::terminate_current();
+    }
 
     // Hook to execute auth plugins redirection after event trigger.
     foreach ($authplugins as $authplugin) {
@@ -4365,7 +4368,7 @@ function validate_internal_user_password(stdClass $user, #[\SensitiveParameter] 
 function hash_internal_user_password(#[\SensitiveParameter] string $password, $fasthash = false, $pepperlength = 0): string {
     if (exceeds_password_length($password, $pepperlength)) {
         // Password cannot be more than MAX_PASSWORD_CHARACTERS.
-        throw new \moodle_exception(get_string("passwordexceeded", 'error', MAX_PASSWORD_CHARACTERS));
+        throw new \moodle_exception('passwordexceeded', 'error', '', MAX_PASSWORD_CHARACTERS);
     }
 
     // Set the cost factor to 5000 for fast hashing, otherwise use default cost.
@@ -4408,6 +4411,9 @@ function hash_internal_user_password(#[\SensitiveParameter] string $password, $f
  * record to use the current hashing algorithm.
  * It will remove Web Services user tokens too.
  *
+ * If the password itself has actually changed (not just a rehash to the current algorithm),
+ * any outstanding forgot-password tokens for the user are also invalidated.
+ *
  * @param stdClass $user User object (password property may be updated).
  * @param string|null $password Plain text password.
  * @param bool $fasthash If true, use a low cost factor when generating the hash
@@ -4425,8 +4431,11 @@ function update_internal_user_password(
 
     // Add the latest password pepper to the password before further processing.
     $peppers = get_password_peppers();
+    $pepperlength = 0;
     if (!empty($peppers)) {
-        $password = $password . reset($peppers);
+        $pepper = reset($peppers);
+        $password = $password . $pepper;
+        $pepperlength = strlen($pepper);
     }
 
     // Figure out what the hashed password should be.
@@ -4439,7 +4448,7 @@ function update_internal_user_password(
     if ($authplugin->prevent_local_passwords()) {
         $hashedpassword = AUTH_PASSWORD_NOT_CACHED;
     } else {
-        $hashedpassword = hash_internal_user_password($password, $fasthash);
+        $hashedpassword = hash_internal_user_password($password, $fasthash, $pepperlength);
     }
 
     $algorithmchanged = false;
@@ -4470,6 +4479,13 @@ function update_internal_user_password(
         if (!empty($CFG->passwordchangetokendeletion)) {
             require_once($CFG->dirroot.'/webservice/lib.php');
             webservice::delete_user_ws_tokens($user->id);
+        }
+
+        if ($passwordchanged) {
+            // Invalidate any outstanding forgot-password tokens, as the password has now changed.
+            // Note: this deliberately excludes a rehash-only update ($algorithmchanged), which can
+            // happen during a normal login and does not mean the password itself has changed.
+            $DB->delete_records('user_password_resets', ['userid' => $user->id]);
         }
     }
 
@@ -8629,7 +8645,6 @@ function address_in_subnet($addr, $subnetstr, $checkallzeros = false) {
     }
 
     $subnets = explode(',', $subnetstr);
-    $found = false;
 
     $addr = cleanremoteaddr($addr, false); // Normalise.
     if ($addr === null) {
@@ -8778,20 +8793,25 @@ function address_in_subnet($addr, $subnetstr, $checkallzeros = false) {
                 if (!$ipv6) {
                     continue;
                 }
-                $parts = explode(':', $subnet);
-                $count = count($parts);
-                if ($parts[$count-1] === '') {
-                    unset($parts[$count-1]); // Trim trailing :'s.
-                    $count--;
-                    $subnet = implode('.', $parts);
-                }
-                $isip = cleanremoteaddr($subnet, false); // Normalise.
+                // The subnet may already be a complete (and perhaps compressed) IPv6 address, e.g.
+                // 'fe80::' or '::'. Normalise it as-is so that such entries match the exact same
+                // address, consistently with their uncompressed (e.g. 'fe80:0:0:0:0:0:0:0') and
+                // otherwise compressed (e.g. '::1') equivalents.
+                $isip = cleanremoteaddr($subnet, false);
                 if ($isip !== null) {
                     if ($isip === $addr) {
                         return true;
                     }
                     continue;
-                } else if ($count > 8) {
+                }
+                $parts = explode(':', $subnet);
+                $count = count($parts);
+                if ($parts[$count-1] === '') {
+                    unset($parts[$count-1]); // Trim trailing :'s.
+                    $count--;
+                    $subnet = implode(':', $parts);
+                }
+                if ($count > 8) {
                     continue;
                 }
                 $zeros = array_fill(0, 8-$count, '0');
@@ -8986,9 +9006,8 @@ function cleanremoteaddr($addr, $compress=false) {
     if (strpos($addr, ':') !== false) {
         // Can be only IPv6.
         $parts = explode(':', $addr);
-        $count = count($parts);
 
-        if (strpos($parts[$count-1], '.') !== false) {
+        if (strpos($parts[count($parts) - 1], '.') !== false) {
             // Legacy ipv4 notation.
             $last = array_pop($parts);
             $ipv4 = cleanremoteaddr($last, true);
@@ -8998,28 +9017,17 @@ function cleanremoteaddr($addr, $compress=false) {
             $bits = explode('.', $ipv4);
             $parts[] = dechex($bits[0]).dechex($bits[1]);
             $parts[] = dechex($bits[2]).dechex($bits[3]);
-            $count = count($parts);
             $addr = implode(':', $parts);
         }
 
-        if ($count < 3 or $count > 8) {
-            return null; // Severly malformed.
+        // Expand the '::' compression (RFC 4291) into the eight groups using inet_pton(), the same
+        // parser that address_in_subnet() already relies on for IPv4-mapped IPv6 addresses, and
+        // that is_ip_address() (filter_var) is aligned with.
+        $packed = @inet_pton($addr);
+        if ($packed === false || strlen($packed) !== 16) {
+            return null; // Incorrect format - sorry.
         }
-
-        if ($count != 8) {
-            if (strpos($addr, '::') === false) {
-                return null; // Malformed.
-            }
-            // Uncompress.
-            $insertat = array_search('', $parts, true);
-            $missing = array_fill(0, 1 + 8 - $count, '0');
-            array_splice($parts, $insertat, 1, $missing);
-            foreach ($parts as $key => $part) {
-                if ($part === '') {
-                    $parts[$key] = '0';
-                }
-            }
-        }
+        $parts = str_split(bin2hex($packed), 4);
 
         $adr = implode(':', $parts);
         if (!preg_match('/^([0-9a-f]{1,4})(:[0-9a-f]{1,4})*$/i', $adr)) {

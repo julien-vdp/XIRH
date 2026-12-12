@@ -2523,6 +2523,14 @@ function mod_quiz_output_fragment_add_random_question_form($args) {
     [$contexts, $thispageurl, $cm, $pagevars, $extraparams] =
             build_required_parameters_for_custom_view($params, $extraparams);
 
+    // Without a filter, the view builds one from 'cat', so pin it to the bank's default category.
+    // A filter category outside the bank that the user cannot use falls back to it as well.
+    $defaultcategory = question_get_default_category($contexts->lowest()->id, true);
+    $pagevars['cat'] = "{$defaultcategory->id},{$defaultcategory->contextid}";
+    if (!mod_quiz_filter_categories_allowed($contexts, $pagevars['filter'] ?? [], 'moodle/question:useall')) {
+        $pagevars['filter']['category']['values'] = [$defaultcategory->id];
+    }
+
     // Additional param to differentiate with other question bank view.
     $extraparams['view'] = mod_quiz\question\bank\random_question_view::class;
 
@@ -2632,9 +2640,23 @@ function mod_quiz_output_fragment_question_data(array $args): string {
 
     // Build required parameters.
     $cmid = clean_param($args['cmid'], PARAM_INT);
+    $bankcm = get_coursemodule_from_id('', $cmid, 0, false, MUST_EXIST);
+    if (!question_module_uses_questions($bankcm->modname)) {
+        throw new \invalid_parameter_exception('Invalid question bank');
+    }
     $thispageurl = new \moodle_url('/mod/quiz/edit.php', ['cmid' => $cmid]);
-    $thiscontext = \context_module::instance($cmid);
+    $thiscontext = \context_module::instance($bankcm->id);
     $contexts = new \core_question\local\bank\question_edit_contexts($thiscontext);
+
+    // The bank being browsed and the quiz being edited are different modules. Edit rights
+    // are checked on the quiz, bank access is checked on the bank's contexts below.
+    $quizcm = get_coursemodule_from_id('quiz', clean_param($args['quizcmid'], PARAM_INT), 0, false, MUST_EXIST);
+    require_capability('mod/quiz:manage', \context_module::instance($quizcm->id));
+
+    if (!mod_quiz_filter_categories_allowed($contexts, $params['filter'] ?? [])) {
+        throw new \required_capability_exception($contexts->lowest(), 'moodle/question:viewall', 'nopermissions', '');
+    }
+
     $defaultcategory = question_get_default_category($contexts->lowest()->id, true);
     $params['cat'] = implode(',', [$defaultcategory->id, $defaultcategory->contextid]);
 
@@ -2642,10 +2664,13 @@ function mod_quiz_output_fragment_question_data(array $args): string {
     // The viewing bank mod id.
     [, $cm] = get_module_from_cmid(clean_param($args['cmid'], PARAM_INT));
     $params['tabname'] = 'questions';
-    $extraparams['quizcmid'] = clean_param($args['quizcmid'], PARAM_INT);
+    $extraparams['quizcmid'] = $quizcm->id;
 
     // Custom question bank View.
     $viewclass = clean_param($args['view'], PARAM_NOTAGS);
+    if (!class_exists($viewclass) || !is_a($viewclass, \core_question\local\bank\view::class, true)) {
+        throw new \invalid_parameter_exception('Invalid view class');
+    }
     $questionbank = new $viewclass($contexts, $thispageurl, $course, $cm, $params, $extraparams);
 
     // Question table.
@@ -2653,6 +2678,44 @@ function mod_quiz_output_fragment_question_data(array $args): string {
     ob_start();
     $questionbank->display_question_list();
     return ob_get_clean();
+}
+
+/**
+ * Check that every category in a question bank filter is in the browsed bank, or in a context where the user has $capability.
+ *
+ * @param \core_question\local\bank\question_edit_contexts $contexts contexts of the bank being browsed.
+ * @param array $filter the filter the question bank view will be given.
+ * @param string|null $capability capability that allows a category outside the bank, null to allow none.
+ * @return bool false if the filter names a disallowed category, or the user cannot browse the bank.
+ */
+function mod_quiz_filter_categories_allowed(
+    \core_question\local\bank\question_edit_contexts $contexts,
+    array $filter,
+    ?string $capability = null,
+): bool {
+    global $DB;
+
+    if (!$contexts->having_one_edit_tab_cap('questions')) {
+        return false;
+    }
+    $categoryids = clean_param_array($filter['category']['values'] ?? [], PARAM_INT);
+    if (!$categoryids) {
+        return true;
+    }
+    [$insql, $params] = $DB->get_in_or_equal($categoryids, SQL_PARAMS_NAMED);
+    $params['bankcontextid'] = $contexts->lowest()->id;
+    $outsidecontextids = $DB->get_fieldset_select(
+        'question_categories',
+        'DISTINCT contextid',
+        "id {$insql} AND contextid <> :bankcontextid",
+        $params,
+    );
+    foreach ($outsidecontextids as $contextid) {
+        if (!$capability || !has_capability($capability, \context::instance_by_id($contextid))) {
+            return false;
+        }
+    }
+    return true;
 }
 
 /**
