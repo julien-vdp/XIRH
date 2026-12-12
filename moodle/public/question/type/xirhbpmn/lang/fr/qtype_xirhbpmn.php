@@ -34,3 +34,6 @@ $string['zoomout'] = 'Réduire';
 $string['select'] = 'Sélectionnez une forme pour la relier ou la supprimer.';
 $string['label'] = 'Écrire';
 $string['empty'] = 'Aucun dessin remis.';
+$string['touchhelp'] = 'Touchez une forme dans la palette, puis son emplacement sur le dessin. Pour tracer une flèche, touchez la forme de départ, puis « Relier » et la forme d’arrivée. Utilisez « Écrire » pour nommer une forme ou une flèche.';
+$string['tapplace'] = 'Touchez le dessin pour placer la forme.';
+$string['taptarget'] = 'Touchez la forme à relier.';

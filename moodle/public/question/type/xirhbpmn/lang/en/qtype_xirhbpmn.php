@@ -34,3 +34,6 @@ $string['zoomout'] = 'Zoom out';
 $string['select'] = 'Select a shape to connect or delete it.';
 $string['label'] = 'Write';
 $string['empty'] = 'No diagram submitted.';
+$string['touchhelp'] = 'Tap a shape in the palette, then tap where to place it. To add an arrow, tap the source shape, then Connect and the destination shape. Use Write to label a shape or arrow.';
+$string['tapplace'] = 'Tap the canvas to place the shape.';
+$string['taptarget'] = 'Tap the destination shape.';

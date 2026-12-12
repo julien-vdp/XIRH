@@ -24,7 +24,8 @@ class qtype_xirhbpmn_renderer extends qtype_renderer {
             'readonly' => $readonly, 'aria-label' => get_string('diagramdata', 'qtype_xirhbpmn'),
         ]);
         $labels = ['title', 'subtitle', 'help', 'loading', 'ready', 'failure', 'pending', 'limit', 'start', 'end',
-            'task', 'gateway', 'connect', 'undo', 'redo', 'delete', 'fit', 'zoomin', 'zoomout', 'select', 'label', 'empty'];
+            'task', 'gateway', 'connect', 'undo', 'redo', 'delete', 'fit', 'zoomin', 'zoomout', 'select', 'label', 'empty',
+            'touchhelp', 'tapplace', 'taptarget'];
         $attributes = ['class' => 'xirhbpmn-editor', 'data-field' => $id, 'data-readonly' => $readonly ? '1' : '0'];
         $attributes['data-assets'] = (new moodle_url('/question/type/xirhbpmn/vendor/'))->out(false);
         foreach ($labels as $label) {

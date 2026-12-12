@@ -196,6 +196,30 @@ export async function init(fieldId, readonly) {
         const directEditing = modeler.get('directEditing');
         const modeling = modeler.get('modeling');
         const selected = () => selection.get().map(element => element.labelTarget || element);
+        const touch = window.matchMedia('(pointer: coarse)').matches;
+        const registry = modeler.get('elementRegistry');
+        const rules = modeler.get('rules');
+        let tapAction = null;
+        const armTap = (tool, action, message) => {
+            tapAction?.tool.setAttribute('aria-pressed', 'false');
+            tapAction = action ? {tool, action} : null;
+            tool?.setAttribute('aria-pressed', 'true');
+            status.textContent = message || labels.ready;
+        };
+        if (touch) {
+            root.classList.add('xirhbpmn-touch');
+            help.textContent = labels.touchhelp;
+            canvas.addEventListener('click', event => {
+                if (!tapAction || !event.target.closest('svg')) {
+                    return;
+                }
+                event.stopPropagation();
+                const {action} = tapAction;
+                if (action(event)) {
+                    armTap();
+                }
+            }, true);
+        }
         let editingElement = null;
 
         const sync = () => {
@@ -261,9 +285,26 @@ export async function init(fieldId, readonly) {
         const connect = button(labels.connect, 'bpmn-icon-connection-multi', event => {
             const source = selected()[0];
             if (source && !source.waypoints) {
-                modeler.get('connect').start(event, source);
+                if (!touch) {
+                    modeler.get('connect').start(event, source);
+                    return;
+                }
+                armTap(connect, tap => {
+                    const targetId = tap.target.closest('[data-element-id]')?.getAttribute('data-element-id');
+                    const element = registry.get(targetId);
+                    const target = element?.labelTarget || element;
+                    const attrs = target && target !== source && rules.allowed('connection.create', {source, target});
+                    if (!attrs) {
+                        return false;
+                    }
+                    modeling.connect(source, target, attrs === true ? {type: 'bpmn:SequenceFlow'} : attrs);
+                    return true;
+                }, labels.taptarget);
             }
         });
+        if (touch) {
+            connect.setAttribute('aria-pressed', 'false');
+        }
         remove.disabled = write.disabled = connect.disabled = true;
         modeler.on('selection.changed', () => {
             const current = selected();
@@ -280,11 +321,30 @@ export async function init(fieldId, readonly) {
                     status.textContent = labels.limit;
                     return;
                 }
-                modeler.get('create').start(event, modeler.get('elementFactory').createShape({type}));
+                const factory = modeler.get('elementFactory');
+                if (!touch) {
+                    modeler.get('create').start(event, factory.createShape({type}));
+                    return;
+                }
+                armTap(tool, tap => {
+                    const rect = canvas.getBoundingClientRect();
+                    const view = diagramCanvas.viewbox();
+                    const position = {
+                        x: view.x + (tap.clientX - rect.left) / view.scale,
+                        y: view.y + (tap.clientY - rect.top) / view.scale,
+                    };
+                    const shape = modeling.createShape(factory.createShape({type}), position, diagramCanvas.getRootElement());
+                    selection.select(shape);
+                    return true;
+                }, labels.tapplace);
             };
             const tool = button(labels[key], icon, start, 'xirhbpmn-shape');
-            tool.draggable = true;
-            tool.addEventListener('dragstart', start);
+            if (touch) {
+                tool.setAttribute('aria-pressed', 'false');
+            } else {
+                tool.draggable = true;
+                tool.addEventListener('dragstart', start);
+            }
             palette.append(tool);
         });
 
