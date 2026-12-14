@@ -49,9 +49,10 @@ echo html_writer::tag('button', get_string('enter', 'local_xirhexpress'), ['type
 echo html_writer::end_tag('form'); echo html_writer::end_div();
 echo html_writer::start_div('xe-card');
 echo $OUTPUT->heading(get_string('beforestart', 'local_xirhexpress'), 2);
-echo html_writer::tag('p', get_string('questioncount', 'local_xirhexpress', $DB->count_records('local_xe_slot', ['sessionid' => $session->id])));
-echo html_writer::tag('p', get_string('endat', 'local_xirhexpress', userdate($session->timeend)));
 $policy = json_decode($session->policyjson, true);
+$questioncount = !empty($policy['drawone']) ? 1 : $DB->count_records('local_xe_slot', ['sessionid' => $session->id]);
+echo html_writer::tag('p', get_string('questioncount', 'local_xirhexpress', $questioncount));
+echo html_writer::tag('p', get_string('endat', 'local_xirhexpress', userdate($session->timeend)));
 echo html_writer::tag('p', get_string($policy['enabled'] ? 'monitored' : 'unmonitored', 'local_xirhexpress'));
 if ($policy['enabled'] && $policy['penalties']) {
     echo html_writer::tag('p', get_string('publicpolicy', 'local_xirhexpress', (object)[

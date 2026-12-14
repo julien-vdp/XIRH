@@ -19,7 +19,8 @@ final class service {
         return $context;
     }
 
-    public static function create(int $cmid, string $title, int $timeend, string $groups, int $limit = 200): \stdClass {
+    public static function create(int $cmid, string $title, int $timeend, string $groups, int $limit = 200,
+            bool $drawone = false): \stdClass {
         global $DB, $USER;
         $context = self::require_staff($cmid, true);
         $cm = get_coursemodule_from_id('quiz', $cmid, 0, false, MUST_EXIST);
@@ -42,13 +43,20 @@ final class service {
             $sum += (float)$slot->maxmark;
         }
         if ($sum <= 0) { throw new \moodle_exception('noquestions', 'local_xirhexpress'); }
+        if ($drawone) {
+            $marks = array_unique(array_map(static fn($slot) => (float)$slot->maxmark, $structure));
+            if (count($structure) < 2 || count($marks) !== 1) {
+                throw new \moodle_exception('invaliddrawpool', 'local_xirhexpress');
+            }
+            $sum = $marks[array_key_first($marks)];
+        }
         $groupnames = [];
         foreach (preg_split('/\R/u', $groups) as $group) {
             if (trim($group) !== '') { $groupnames[] = self::name($group, 100); }
         }
         if (count($groupnames) > 100) { throw new \moodle_exception('invalidsettings', 'local_xirhexpress'); }
         $settings = $DB->get_record('quizaccess_cdexamsave', ['quizid' => $quiz->id]);
-        $policy = ['enabled' => !empty($settings->enabled), 'fullscreen' => !empty($settings->requirefullscreen),
+        $policy = ['drawone' => $drawone, 'enabled' => !empty($settings->enabled), 'fullscreen' => !empty($settings->requirefullscreen),
             'penalties' => !empty($settings->penaltiesenabled), 'warn' => !empty($settings->warnstudent),
             'grace' => (int)($settings->graceperiodms ?? 0), 'rates' => [(float)($settings->penaltyfirst ?? 0),
                 (float)($settings->penaltysecond ?? 2), (float)($settings->penaltylater ?? 3)]];
@@ -94,7 +102,12 @@ final class service {
             $tx = $DB->start_delegated_transaction();
             $quba = \question_engine::make_questions_usage_by_activity('local_xirhexpress', \context_module::instance($session->cmid));
             $quba->set_preferred_behaviour('deferredfeedback');
-            foreach ($DB->get_records('local_xe_slot', ['sessionid' => $session->id], 'slot ASC') as $slot) {
+            $slots = $DB->get_records('local_xe_slot', ['sessionid' => $session->id], 'slot ASC');
+            if (!empty(json_decode($session->policyjson, true)['drawone'])) {
+                $slots = array_values($slots);
+                $slots = [$slots[random_int(0, count($slots) - 1)]];
+            }
+            foreach ($slots as $slot) {
                 $quba->add_question(\question_bank::load_question((int)$slot->questionid), $slot->maxmark);
             }
             $quba->start_all_questions(null, time(), 0);

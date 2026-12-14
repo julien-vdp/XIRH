@@ -98,3 +98,6 @@ $string['privacy:metadata:event'] = 'Browser departures, deductions and document
 $string['privacy:metadata:field'] = 'Information needed to run and grade the assessment.';
 $string['privacy:metadata:question'] = 'Responses, grades and comments stored in Moodle’s question engine.';
 $string['privacy:path'] = 'QR assessments';
+
+$string['drawone'] = 'Assign one random question to each participant';
+$string['invaliddrawpool'] = 'The draw requires at least two questions worth the same number of marks.';

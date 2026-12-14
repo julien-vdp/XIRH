@@ -98,3 +98,6 @@ $string['privacy:metadata:event'] = 'Sorties de navigateur, retraits et annulati
 $string['privacy:metadata:field'] = 'Information nécessaire au fonctionnement et à la correction de l’évaluation.';
 $string['privacy:metadata:question'] = 'Réponses, notes et commentaires conservés par le moteur de questions Moodle.';
 $string['privacy:path'] = 'Évaluations par QR code';
+
+$string['drawone'] = 'Attribuer une seule question au hasard à chaque participant';
+$string['invaliddrawpool'] = 'Le tirage exige au moins deux questions avec le même nombre de points.';

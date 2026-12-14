@@ -17,6 +17,7 @@ final class session_form extends \moodleform {
         $m->addElement('static', 'groupshelp', '', get_string('groupshelp', $c));
         $m->addElement('text', 'maxparticipants', get_string('limit', $c), ['size' => 5]);
         $m->setType('maxparticipants', PARAM_INT); $m->setDefault('maxparticipants', 200);
+        $m->addElement('advcheckbox', 'drawone', get_string('drawone', $c));
         $m->addElement('advcheckbox', 'publishconfirm', get_string('publishconfirm', $c));
         $m->addRule('publishconfirm', null, 'required', null, 'client');
         $this->add_action_buttons(false, get_string('createsession', $c));

@@ -13,7 +13,8 @@ page::setup('index.php', ['cmid' => $cmid], get_string('pluginname', 'local_xirh
 $form = $manage ? new \local_xirhexpress\form\session_form(null, ['cmid' => $cmid, 'title' => $quiz->name]) : null;
 $data = $form ? $form->get_data() : false;
 if ($data) {
-    $session = service::create($cmid, $data->title, (int)$data->timeend, $data->groups, (int)$data->maxparticipants);
+    $session = service::create($cmid, $data->title, (int)$data->timeend, $data->groups, (int)$data->maxparticipants,
+        !empty($data->drawone));
     redirect(new moodle_url('/local/xirhexpress/session.php', ['id' => $session->id]));
 }
 page::header(get_string('pluginname', 'local_xirhexpress'), $quiz->name);
