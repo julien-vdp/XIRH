@@ -25,7 +25,7 @@ class qtype_xirhbpmn_renderer extends qtype_renderer {
         ]);
         $labels = ['title', 'subtitle', 'help', 'loading', 'ready', 'failure', 'pending', 'limit', 'start', 'end',
             'task', 'gateway', 'connect', 'undo', 'redo', 'delete', 'fit', 'zoomin', 'zoomout', 'select', 'label', 'empty',
-            'touchhelp', 'tapplace', 'taptarget'];
+            'touchhelp', 'tapplace', 'taptarget', 'move', 'tapmove'];
         $attributes = ['class' => 'xirhbpmn-editor', 'data-field' => $id, 'data-readonly' => $readonly ? '1' : '0'];
         $attributes['data-assets'] = (new moodle_url('/question/type/xirhbpmn/vendor/'))->out(false);
         foreach ($labels as $label) {

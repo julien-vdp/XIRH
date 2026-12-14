@@ -196,20 +196,102 @@ export async function init(fieldId, readonly) {
         const directEditing = modeler.get('directEditing');
         const modeling = modeler.get('modeling');
         const selected = () => selection.get().map(element => element.labelTarget || element);
-        const touch = window.matchMedia('(pointer: coarse)').matches;
+        const touch = window.matchMedia('(any-pointer: coarse)').matches;
         const registry = modeler.get('elementRegistry');
         const rules = modeler.get('rules');
+        const shapeTypes = new Set(SHAPES.map(([, type]) => type));
+        const elementAt = event => {
+            const id = event.target.closest('[data-element-id]')?.getAttribute('data-element-id');
+            const element = registry.get(id);
+            return element?.labelTarget || element;
+        };
+        const diagramPoint = event => {
+            const rect = canvas.getBoundingClientRect();
+            const view = diagramCanvas.viewbox();
+            return {
+                x: view.x + (event.clientX - rect.left) / view.scale,
+                y: view.y + (event.clientY - rect.top) / view.scale,
+            };
+        };
         let tapAction = null;
         const armTap = (tool, action, message) => {
+            const toggleOff = tapAction?.tool === tool;
             tapAction?.tool.setAttribute('aria-pressed', 'false');
+            if (toggleOff) {
+                action = null;
+            }
             tapAction = action ? {tool, action} : null;
-            tool?.setAttribute('aria-pressed', 'true');
-            status.textContent = message || labels.ready;
+            tapAction?.tool.setAttribute('aria-pressed', 'true');
+            status.textContent = tapAction ? message : labels.ready;
         };
         if (touch) {
             root.classList.add('xirhbpmn-touch');
             help.textContent = labels.touchhelp;
+            toolbar.addEventListener('click', event => {
+                if (tapAction && !tapAction.tool.contains(event.target)) {
+                    armTap();
+                }
+            }, true);
+            let drag = null;
+            let suppressClick = false;
+            canvas.addEventListener('pointerdown', event => {
+                suppressClick = false;
+                if (event.pointerType !== 'touch' || !event.isPrimary || tapAction) {
+                    return;
+                }
+                const shape = elementAt(event);
+                if (!shapeTypes.has(shape?.type)) {
+                    return;
+                }
+                drag = {
+                    id: event.pointerId, shape, start: diagramPoint(event),
+                    clientX: event.clientX, clientY: event.clientY,
+                };
+            });
+            canvas.addEventListener('pointermove', event => {
+                if (drag?.id !== event.pointerId) {
+                    return;
+                }
+                if (!drag.preview && Math.hypot(event.clientX - drag.clientX, event.clientY - drag.clientY) < 7) {
+                    return;
+                }
+                if (!drag.preview) {
+                    canvas.setPointerCapture(event.pointerId);
+                    directEditing.complete();
+                    selection.select(drag.shape);
+                    drag.preview = registry.getGraphics(drag.shape).querySelector('.djs-visual');
+                }
+                const point = diagramPoint(event);
+                drag.preview.setAttribute('transform', `translate(${point.x - drag.start.x} ${point.y - drag.start.y})`);
+            });
+            const endDrag = event => {
+                if (drag?.id !== event.pointerId) {
+                    return;
+                }
+                const {shape, start, preview} = drag;
+                drag = null;
+                if (preview) {
+                    preview.removeAttribute('transform');
+                    suppressClick = true;
+                    if (event.type === 'pointerup') {
+                        const point = diagramPoint(event);
+                        modeling.moveShape(shape, {x: point.x - start.x, y: point.y - start.y});
+                    }
+                }
+            };
+            canvas.addEventListener('pointerup', endDrag);
+            canvas.addEventListener('pointercancel', endDrag);
+            canvas.addEventListener('lostpointercapture', event => {
+                if (event.target === canvas) {
+                    endDrag(event);
+                }
+            });
             canvas.addEventListener('click', event => {
+                if (suppressClick) {
+                    suppressClick = false;
+                    event.stopPropagation();
+                    return;
+                }
                 if (!tapAction || !event.target.closest('svg')) {
                     return;
                 }
@@ -290,9 +372,7 @@ export async function init(fieldId, readonly) {
                     return;
                 }
                 armTap(connect, tap => {
-                    const targetId = tap.target.closest('[data-element-id]')?.getAttribute('data-element-id');
-                    const element = registry.get(targetId);
-                    const target = element?.labelTarget || element;
+                    const target = elementAt(tap);
                     const attrs = target && target !== source && rules.allowed('connection.create', {source, target});
                     if (!attrs) {
                         return false;
@@ -302,17 +382,31 @@ export async function init(fieldId, readonly) {
                 }, labels.taptarget);
             }
         });
+        const move = button(labels.move, 'bpmn-icon-hand-tool', () => {
+            const shape = selected()[0];
+            directEditing.complete();
+            armTap(move, tap => {
+                const point = diagramPoint(tap);
+                modeling.moveShape(shape, {
+                    x: point.x - shape.x - shape.width / 2,
+                    y: point.y - shape.y - shape.height / 2,
+                });
+                return true;
+            }, labels.tapmove);
+        });
         if (touch) {
             connect.setAttribute('aria-pressed', 'false');
+            move.setAttribute('aria-pressed', 'false');
         }
-        remove.disabled = write.disabled = connect.disabled = true;
+        remove.disabled = write.disabled = connect.disabled = move.disabled = true;
         modeler.on('selection.changed', () => {
             const current = selected();
             remove.disabled = current.length === 0;
             write.disabled = current.length !== 1;
             connect.disabled = current.length !== 1 || !!current[0].waypoints || current[0].type === 'bpmn:EndEvent';
+            move.disabled = current.length !== 1 || !shapeTypes.has(current[0].type);
         });
-        toolbar.prepend(undo, redo, write, connect, remove);
+        toolbar.prepend(undo, redo, write, ...(touch ? [move] : []), connect, remove);
 
         SHAPES.forEach(([key, type, icon]) => {
             const start = event => {
@@ -327,13 +421,7 @@ export async function init(fieldId, readonly) {
                     return;
                 }
                 armTap(tool, tap => {
-                    const rect = canvas.getBoundingClientRect();
-                    const view = diagramCanvas.viewbox();
-                    const position = {
-                        x: view.x + (tap.clientX - rect.left) / view.scale,
-                        y: view.y + (tap.clientY - rect.top) / view.scale,
-                    };
-                    const shape = modeling.createShape(factory.createShape({type}), position, diagramCanvas.getRootElement());
+                    const shape = modeling.createShape(factory.createShape({type}), diagramPoint(tap), diagramCanvas.getRootElement());
                     selection.select(shape);
                     return true;
                 }, labels.tapplace);
