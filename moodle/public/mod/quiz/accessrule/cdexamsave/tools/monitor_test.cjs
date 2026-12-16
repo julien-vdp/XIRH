@@ -68,7 +68,7 @@ function create(options = {}) {
         return {ok: true, json: async () => data};
     };
     let module;
-    const sandbox = {window, document, navigator: {onLine: true, sendBeacon(...args) { beacons.push(args); return true; }},
+    const sandbox = {window, document, navigator: {onLine: true, ...options.device, sendBeacon(...args) { beacons.push(args); return true; }},
         localStorage: {getItem: k => { storageReads++; return storage.get(k); },
             setItem: (k, v) => { storageWrites++; storage.set(k, v); }},
         HTMLInputElement: Element, Blob, URL, Intl, Date,
@@ -111,6 +111,18 @@ function create(options = {}) {
     await t.monitor.flush(); assert.equal(t.server.size, 1); assert.equal(t.monitor.getState().pending, 0); tests++;
     t = create({fullscreenDenied: true}); await t.start(); assert(!t.monitor.getState().active);
     assert(t.dialogs[0].open); assert.equal(t.server.size, 0); tests++;
+    for (const device of [
+        {userAgent: 'iPhone', platform: 'iPhone', maxTouchPoints: 5},
+        {userAgent: 'Macintosh', platform: 'MacIntel', maxTouchPoints: 5},
+    ]) {
+        t = create({device, fullscreenDenied: true, collector: '/local/xirhexpress/signal.php'});
+        await t.start();
+        assert(t.monitor.getState().active); assert(!t.dialogs[0].open);
+        t.fullscreen(false); await flush(); assert.equal(t.server.size, 0);
+        t.visibility('hidden'); await flush(); assert.equal(t.server.size, 1);
+        assert.equal(t.calls.at(-1).reason, 'visibility_hidden');
+        t.visibility('visible'); await t.resume(); assert(!t.dialogs[1].open); tests++;
+    }
     t = create({grace: 1000}); await t.start(); t.focus(false); t.focus(true); await flush();
     assert.equal(t.server.size, 0); tests++;
     t = create(); await t.start();

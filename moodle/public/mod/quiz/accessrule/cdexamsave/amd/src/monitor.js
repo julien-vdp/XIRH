@@ -13,6 +13,11 @@ define(['core/ajax'], function(Ajax) {
         if (collector && (collector.origin !== window.location.origin || !/\/local\/xirhexpress\/signal\.php$/.test(collector.pathname))) {
             throw new Error('Invalid public assessment collector');
         }
+        // iPad Safari can advertise a desktop Mac. Its touch points distinguish it from macOS.
+        // On iOS/iPadOS the public assessment still tracks leaving the page without document fullscreen.
+        const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        const requireFullscreen = config.requireFullscreen && !(collector && appleMobile);
         const method = 'quizaccess_cdexamsave_record_signal';
         let queue = [];
         try {
@@ -84,7 +89,7 @@ define(['core/ajax'], function(Ajax) {
         }
         const gate = makeDialog(strings.gateTitle, strings.gateText, strings.start);
         const warning = makeDialog(strings.warningTitle, strings.warningText, strings.resume);
-        if (simulation && config.requireFullscreen && config.withoutFullscreenUrl) {
+        if (simulation && requireFullscreen && config.withoutFullscreenUrl) {
             const fallback = node('a', 'xa-exam-simulation-fallback', strings.withoutFullscreen);
             fallback.href = config.withoutFullscreenUrl;
             gate.card.append(fallback);
@@ -166,7 +171,7 @@ define(['core/ajax'], function(Ajax) {
             return !!(document.fullscreenElement || document.webkitFullscreenElement);
         }
         function enterFullscreen() {
-            if (!config.requireFullscreen || fullscreen()) { return Promise.resolve(); }
+            if (!requireFullscreen || fullscreen()) { return Promise.resolve(); }
             const root = document.documentElement;
             const fn = root.requestFullscreen || root.webkitRequestFullscreen;
             if (!fn) { return Promise.reject(new Error('Fullscreen unavailable')); }
@@ -175,14 +180,14 @@ define(['core/ajax'], function(Ajax) {
         }
         function inside() {
             return document.visibilityState === 'visible' && document.hasFocus() &&
-                (!config.requireFullscreen || fullscreen());
+                (!requireFullscreen || fullscreen());
         }
         function commitLoss() {
             if (!loss || loss.sent || navigating || !active) { return; }
             loss.sent = true;
             warningId = loss.id;
             warning.detail.textContent = strings.statusSending;
-            if ((config.warnStudent || config.penaltiesEnabled || config.requireFullscreen) && !warning.dialog.open) {
+            if ((config.warnStudent || config.penaltiesEnabled || requireFullscreen) && !warning.dialog.open) {
                 warning.dialog.showModal();
             }
             signal('lost', {eventuuid: loss.id, reason: loss.reason,
@@ -227,7 +232,7 @@ define(['core/ajax'], function(Ajax) {
                     }, config.heartbeatMs);
                 }
             }).catch(function() {
-                gate.detail.textContent = !config.requireFullscreen || fullscreen() ? strings.syncRequired : strings.fullscreenUnavailable;
+                gate.detail.textContent = !requireFullscreen || fullscreen() ? strings.syncRequired : strings.fullscreenUnavailable;
             }).finally(() => { gate.button.disabled = false; });
         });
         warning.button.addEventListener('click', function() {
@@ -237,7 +242,7 @@ define(['core/ajax'], function(Ajax) {
                 await flush();
                 if (inside() && !loss) { warning.dialog.close(); }
             }).catch(function() {
-                warning.detail.textContent = !config.requireFullscreen || fullscreen() ? strings.syncRequired : strings.fullscreenUnavailable;
+                warning.detail.textContent = !requireFullscreen || fullscreen() ? strings.syncRequired : strings.fullscreenUnavailable;
             }).finally(() => { warning.button.disabled = false; });
         });
         window.addEventListener('blur', () => loseFocus('window_blur'));
@@ -247,7 +252,7 @@ define(['core/ajax'], function(Ajax) {
             else { picker = false; settle(); }
         });
         ['fullscreenchange', 'webkitfullscreenchange'].forEach(event => document.addEventListener(event, function() {
-            if (!config.requireFullscreen) { return; }
+            if (!requireFullscreen) { return; }
             if (!fullscreen()) { loseFocus('fullscreen_exit'); }
             else { settle(); }
         }));
