@@ -114,14 +114,30 @@ function button(label, icon, action, className = '') {
     return element;
 }
 
-/** One instance per response field; native quiz serialization sees current XML synchronously. */
-export async function init(fieldId, readonly) {
+/** Defer off-screen editors in multi-question assessments on touch devices. */
+export function init(fieldId, readonly) {
     const field = document.getElementById(fieldId);
     const root = field?.closest('.xirhbpmn-editor');
     if (!root || root.dataset.initialized) {
         return;
     }
     root.dataset.initialized = '1';
+    const touch = window.matchMedia('(any-pointer: coarse)').matches;
+    if (touch && 'IntersectionObserver' in window && document.querySelectorAll('.xirhbpmn-editor').length > 1) {
+        const observer = new IntersectionObserver(entries => {
+            if (entries.some(entry => entry.isIntersecting)) {
+                observer.disconnect();
+                mount(field, root, readonly, touch);
+            }
+        }, {rootMargin: '250px 0px'});
+        observer.observe(root);
+        return;
+    }
+    return mount(field, root, readonly, touch);
+}
+
+/** One instance per response field; native quiz serialization sees current XML synchronously. */
+async function mount(field, root, readonly, touch) {
     const labels = root.dataset;
     const heading = node('div', 'xirhbpmn-heading');
     const titles = node('div', 'xirhbpmn-titles');
@@ -196,7 +212,6 @@ export async function init(fieldId, readonly) {
         const directEditing = modeler.get('directEditing');
         const modeling = modeler.get('modeling');
         const selected = () => selection.get().map(element => element.labelTarget || element);
-        const touch = window.matchMedia('(any-pointer: coarse)').matches;
         const registry = modeler.get('elementRegistry');
         const rules = modeler.get('rules');
         const shapeTypes = new Set(SHAPES.map(([, type]) => type));
